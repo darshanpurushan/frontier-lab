@@ -41,6 +41,8 @@ def load_study(folder):
     if (net[expected] < -1).any().any():
         raise ValueError(f"{folder}: daily portfolio returns cannot be below -100%")
     for strategy in expected:
+        if not np.isfinite(performance.loc[strategy, "Sharpe"]):
+            raise ValueError(f"{folder}: expected finite Sharpe for {strategy}")
         reported_cagr = performance.loc[strategy, "CAGR"]
         if not np.isfinite(reported_cagr):
             raise ValueError(f"{folder}: expected finite CAGR for {strategy}")
