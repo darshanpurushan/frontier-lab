@@ -86,3 +86,17 @@ def test_overflowing_compounded_returns_cannot_be_published(tmp_path):
     net.to_csv(folder / "net.csv")
     with pytest.raises(ValueError, match="produce finite CAGR"):
         load_study(folder)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_sharpe_stops_publication(tmp_path, value):
+    folder = sample_study(tmp_path)
+    path = folder / "performance.csv"
+    frame = pd.read_csv(path, index_col=0)
+    frame.loc["SPY buy & hold", "Sharpe"] = value
+    frame.to_csv(path)
+    docs = tmp_path / "docs"
+    with pytest.raises(ValueError, match="finite Sharpe for SPY"):
+        main(["--stocks", str(folder), "--etfs", str(tmp_path / "missing"),
+              "--docs", str(docs)])
+    assert not (docs / "HISTORICAL_RESULTS.md").exists()
