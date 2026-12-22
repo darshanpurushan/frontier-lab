@@ -1,6 +1,7 @@
 """Build a reviewable GitHub research page from an observed Yahoo backtest."""
 
 import argparse
+import csv
 import json
 import shutil
 from pathlib import Path
@@ -17,19 +18,32 @@ STRATEGIES = [
 ]
 
 
+def _read_table(path, *, parse_dates=False):
+    # pandas silently renames repeated headers, hiding conflicting results.
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        header = next((row for row in csv.reader(stream) if row), [])
+        seen = set()
+        for name in header[1:]:
+            if name in seen:
+                raise ValueError(f"{path}: duplicate column {name!r}")
+            seen.add(name)
+        stream.seek(0)
+        return pd.read_csv(stream, index_col=0, parse_dates=parse_dates)
+
+
 def load_study(folder):
     manifest = json.loads((folder / "manifest.json").read_text())
     source = manifest["source"]
     if (manifest.get("mode") != "HISTORICAL" or source.get("synthetic")
             or "Yahoo Finance" not in source.get("source", "")):
         raise ValueError(f"{folder}: only observed Yahoo Finance research can be published")
-    performance = pd.read_csv(folder / "performance.csv", index_col=0)
+    performance = _read_table(folder / "performance.csv")
     expected = STRATEGIES[:-1] + [manifest["config"]["benchmark"] + " buy & hold"]
     if performance.empty or not set(expected).issubset(performance.index):
         raise ValueError(f"{folder}: incomplete strategy performance table")
     if not {"CAGR", "Sharpe", "Max drawdown"}.issubset(performance.columns):
         raise ValueError(f"{folder}: missing required metrics")
-    net = pd.read_csv(folder / "net.csv", index_col=0, parse_dates=True)
+    net = _read_table(folder / "net.csv", parse_dates=True)
     if net.empty or net.isna().any().any() or not set(expected).issubset(net.columns):
         raise ValueError(f"{folder}: incomplete daily portfolio returns")
     if not np.isfinite(net.to_numpy(dtype=float)).all():
