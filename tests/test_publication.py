@@ -86,3 +86,12 @@ def test_overflowing_compounded_returns_cannot_be_published(tmp_path):
     net.to_csv(folder / "net.csv")
     with pytest.raises(ValueError, match="produce finite CAGR"):
         load_study(folder)
+
+
+def test_duplicate_strategy_rows_are_rejected(tmp_path):
+    folder = sample_study(tmp_path)
+    path = folder / "performance.csv"
+    performance = pd.read_csv(path, index_col=0)
+    pd.concat([performance, performance.iloc[:1]]).to_csv(path)
+    with pytest.raises(ValueError, match="duplicate strategy.*Equal weight"):
+        load_study(folder)

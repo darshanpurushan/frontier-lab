@@ -24,6 +24,9 @@ def load_study(folder):
             or "Yahoo Finance" not in source.get("source", "")):
         raise ValueError(f"{folder}: only observed Yahoo Finance research can be published")
     performance = pd.read_csv(folder / "performance.csv", index_col=0)
+    duplicates = performance.index[performance.index.duplicated()]
+    if not duplicates.empty:
+        raise ValueError(f"{folder}: duplicate strategy in performance table: {duplicates[0]}")
     expected = STRATEGIES[:-1] + [manifest["config"]["benchmark"] + " buy & hold"]
     if performance.empty or not set(expected).issubset(performance.index):
         raise ValueError(f"{folder}: incomplete strategy performance table")
