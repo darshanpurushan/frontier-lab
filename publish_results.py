@@ -36,7 +36,7 @@ def load_study(folder):
         raise ValueError(f"{folder}: expected finite daily portfolio returns")
     if not isinstance(net.index, pd.DatetimeIndex) or net.index.hasnans:
         raise ValueError(f"{folder}: expected valid daily return dates")
-    if not net.index.is_monotonic_increasing or net.index.has_duplicates:
+    if not net.index.is_monotonic_increasing or net.index.normalize().has_duplicates:
         raise ValueError(f"{folder}: dates must be unique and ordered")
     if (net[expected] < -1).any().any():
         raise ValueError(f"{folder}: daily portfolio returns cannot be below -100%")
